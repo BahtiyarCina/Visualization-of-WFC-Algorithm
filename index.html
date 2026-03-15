@@ -1,0 +1,998 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WFC Generator</title>
+    <style>
+      :root {
+        --bg: #0c0c0c;
+        --surface: #161616;
+        --surface-2: #1c1c1c;
+        --border: #262626;
+        --border-hover: #3a3a3a;
+        --text: #fafafa;
+        --text-muted: #737373;
+        --accent: #a78bfa;
+        --accent-dim: rgba(167, 139, 250, 0.12);
+        --green: #4ade80;
+        --yellow: #facc15;
+        --red: #f87171;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family:
+          "Inter",
+          -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        line-height: 1.5;
+        font-size: 14px;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 1fr 300px;
+        min-height: 100vh;
+      }
+
+      /* Main Canvas */
+      .main {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background:
+          radial-gradient(
+            circle at 20% 80%,
+            rgba(167, 139, 250, 0.03) 0%,
+            transparent 50%
+          ),
+          radial-gradient(
+            circle at 80% 20%,
+            rgba(74, 222, 128, 0.02) 0%,
+            transparent 50%
+          ),
+          var(--bg);
+      }
+
+      .canvas-frame {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      #wfcCanvas {
+        display: block;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        max-width: 100%;
+        max-height: 100%;
+      }
+
+      .canvas-info {
+        position: absolute;
+        bottom: -28px;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+        gap: 20px;
+        font-size: 11px;
+        color: var(--text-muted);
+        font-family: "IBM Plex Mono", monospace;
+      }
+
+      .canvas-info span {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .indicator {
+        width: 6px;
+        height: 6px;
+        border-radius: 1px;
+      }
+      .indicator.done {
+        background: var(--accent);
+      }
+      .indicator.wave {
+        background: var(--text-muted);
+        opacity: 0.5;
+      }
+
+      /* Panel */
+      .panel {
+        background: var(--surface);
+        border-left: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+      }
+
+      .panel-header {
+        padding: 20px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .brand {
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .brand-icon {
+        width: 20px;
+        height: 20px;
+        background: linear-gradient(135deg, var(--accent), #8b5cf6);
+        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .brand-icon svg {
+        width: 12px;
+        height: 12px;
+        fill: white;
+      }
+
+      .panel-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px;
+      }
+
+      /* Block */
+      .block {
+        margin-bottom: 24px;
+      }
+
+      .block-label {
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+        margin-bottom: 12px;
+      }
+
+      /* Field */
+      .field {
+        margin-bottom: 14px;
+      }
+
+      .field-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+
+      .field-name {
+        font-size: 12px;
+        color: var(--text);
+      }
+
+      .field-val {
+        font-size: 11px;
+        font-family: "IBM Plex Mono", monospace;
+        color: var(--accent);
+        background: var(--accent-dim);
+        padding: 2px 6px;
+        border-radius: 3px;
+      }
+
+      /* Slider */
+      input[type="range"] {
+        -webkit-appearance: none;
+        width: 100%;
+        height: 3px;
+        background: var(--border);
+        border-radius: 2px;
+        outline: none;
+      }
+
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 12px;
+        height: 12px;
+        background: var(--text);
+        border-radius: 2px;
+        cursor: pointer;
+        transition: transform 0.1s;
+      }
+
+      input[type="range"]::-webkit-slider-thumb:hover {
+        transform: scale(1.1);
+      }
+
+      input[type="range"]::-moz-range-thumb {
+        width: 12px;
+        height: 12px;
+        background: var(--text);
+        border-radius: 2px;
+        cursor: pointer;
+        border: none;
+      }
+
+      /* Select */
+      .select-wrap {
+        position: relative;
+      }
+
+      select {
+        width: 100%;
+        padding: 8px 10px;
+        font-size: 12px;
+        font-family: inherit;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        color: var(--text);
+        cursor: pointer;
+        outline: none;
+        -webkit-appearance: none;
+        appearance: none;
+        transition: border-color 0.15s;
+      }
+
+      select:hover {
+        border-color: var(--border-hover);
+      }
+      select:focus {
+        border-color: var(--accent);
+      }
+
+      .select-wrap::after {
+        content: "▾";
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 10px;
+        color: var(--text-muted);
+        pointer-events: none;
+      }
+
+      select option {
+        background: var(--surface);
+      }
+
+      /* Buttons */
+      .btns {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      button {
+        padding: 9px 14px;
+        font-size: 12px;
+        font-family: inherit;
+        font-weight: 500;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: all 0.12s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+      }
+
+      button svg {
+        width: 12px;
+        height: 12px;
+        fill: currentColor;
+      }
+
+      .btn-accent {
+        background: var(--accent);
+        color: #0c0c0c;
+      }
+      .btn-accent:hover {
+        background: #b69dfc;
+      }
+
+      .btn-default {
+        background: var(--surface-2);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      .btn-default:hover {
+        background: var(--border);
+        border-color: var(--border-hover);
+      }
+
+      .status-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 14px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border);
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+
+      .status-led {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--text-muted);
+      }
+      .status-led.on {
+        background: var(--green);
+        box-shadow: 0 0 6px var(--green);
+      }
+      .status-led.pause {
+        background: var(--yellow);
+      }
+      .status-led.done {
+        background: var(--accent);
+      }
+
+      /* Metrics */
+      .metrics {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+      }
+
+      .metric {
+        background: var(--surface-2);
+        border-radius: 4px;
+        padding: 10px;
+      }
+
+      .metric.full {
+        grid-column: span 2;
+      }
+
+      .metric-label {
+        font-size: 10px;
+        color: var(--text-muted);
+        margin-bottom: 3px;
+      }
+
+      .metric-val {
+        font-size: 16px;
+        font-weight: 500;
+        font-family: "IBM Plex Mono", monospace;
+      }
+
+      .metric-val.purple {
+        color: var(--accent);
+      }
+      .metric-val.green {
+        color: var(--green);
+      }
+      .metric-val.yellow {
+        color: var(--yellow);
+      }
+
+      /* Progress */
+      .progress-wrap {
+        margin-top: 12px;
+      }
+
+      .progress-top {
+        display: flex;
+        justify-content: space-between;
+        font-size: 10px;
+        color: var(--text-muted);
+        margin-bottom: 5px;
+      }
+
+      .progress-track {
+        height: 2px;
+        background: var(--border);
+        border-radius: 1px;
+        overflow: hidden;
+      }
+
+      .progress-bar {
+        height: 100%;
+        background: var(--accent);
+        width: 0%;
+        transition: width 0.15s;
+      }
+
+      /* Log */
+      .log-wrap {
+        border-top: 1px solid var(--border);
+        padding: 14px 20px;
+        max-height: 120px;
+        overflow-y: auto;
+      }
+
+      /* Tile Preview */
+      .tile-preview-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        max-height: 200px;
+        overflow-y: auto;
+        padding: 4px;
+      }
+
+      .tile-preview-item {
+        position: relative;
+        aspect-ratio: 1;
+        border-radius: 4px;
+        overflow: hidden;
+        cursor: pointer;
+        border: 1px solid var(--border);
+        transition: all 0.15s;
+      }
+
+      .tile-preview-item:hover {
+        border-color: var(--accent);
+        transform: scale(1.05);
+        z-index: 1;
+      }
+
+      .tile-preview-item canvas {
+        width: 100%;
+        height: 100%;
+      }
+
+      .tile-preview-item .tile-info {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: rgba(0, 0, 0, 0.8);
+        padding: 2px 4px;
+        font-size: 8px;
+        font-family: "IBM Plex Mono", monospace;
+        color: var(--text-muted);
+        opacity: 0;
+        transition: opacity 0.15s;
+      }
+
+      .tile-preview-item:hover .tile-info {
+        opacity: 1;
+      }
+
+      /* Tile Rules Modal */
+      .tile-rules-modal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.85);
+        z-index: 1000;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+
+      .tile-rules-modal.active {
+        display: flex;
+      }
+
+      .tile-rules-content {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        max-width: 400px;
+        width: 100%;
+        max-height: 80vh;
+        overflow-y: auto;
+      }
+
+      .tile-rules-header {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .tile-rules-header h3 {
+        font-size: 14px;
+        font-weight: 500;
+      }
+
+      .tile-rules-close {
+        background: none;
+        border: none;
+        color: var(--text-muted);
+        cursor: pointer;
+        font-size: 18px;
+        padding: 0;
+        line-height: 1;
+      }
+
+      .tile-rules-close:hover {
+        color: var(--text);
+      }
+
+      .tile-rules-body {
+        padding: 20px;
+      }
+
+      .tile-detail-preview {
+        display: flex;
+        justify-content: center;
+        margin-bottom: 20px;
+      }
+
+      .tile-detail-preview canvas {
+        border: 1px solid var(--border);
+        border-radius: 4px;
+      }
+
+      .tile-edges {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+
+      .edge-item {
+        background: var(--surface-2);
+        padding: 10px;
+        border-radius: 4px;
+      }
+
+      .edge-label {
+        font-size: 10px;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        margin-bottom: 4px;
+      }
+
+      .edge-code {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 14px;
+        color: var(--accent);
+        letter-spacing: 2px;
+      }
+
+      .tile-meta {
+        display: flex;
+        gap: 16px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border);
+      }
+
+      .tile-meta-item {
+        flex: 1;
+      }
+
+      .tile-meta-label {
+        font-size: 10px;
+        color: var(--text-muted);
+        margin-bottom: 2px;
+      }
+
+      .tile-meta-value {
+        font-size: 13px;
+        font-family: "IBM Plex Mono", monospace;
+      }
+
+      .log-title {
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-muted);
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .log-title::before {
+        content: "";
+        width: 5px;
+        height: 5px;
+        background: var(--green);
+        border-radius: 50%;
+        animation: blink 2s infinite;
+      }
+
+      @keyframes blink {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.3;
+        }
+      }
+
+      .log-list {
+        font-family: "IBM Plex Mono", monospace;
+        font-size: 10px;
+        line-height: 1.7;
+      }
+
+      .log-item {
+        color: var(--text-muted);
+      }
+      .log-item .ts {
+        opacity: 0.4;
+      }
+      .log-item.success .msg {
+        color: var(--green);
+      }
+      .log-item.warning .msg {
+        color: var(--yellow);
+      }
+      .log-item.error .msg {
+        color: var(--red);
+      }
+      .log-item.info .msg {
+        color: var(--accent);
+      }
+
+      /* Scrollbar */
+      ::-webkit-scrollbar {
+        width: 4px;
+      }
+      ::-webkit-scrollbar-track {
+        background: transparent;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 2px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: var(--text-muted);
+      }
+
+      /* Info Tooltip */
+      .field-info-btn {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        color: var(--text-muted);
+        font-size: 10px;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-left: 6px;
+        transition: all 0.15s;
+        padding: 0;
+        line-height: 1;
+        font-family: inherit;
+      }
+      .field-info-btn:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: var(--accent-dim);
+      }
+      .field-info-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+      }
+      .field-info-tooltip {
+        display: none;
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        top: calc(100% + 8px);
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 10px 12px;
+        font-size: 11px;
+        line-height: 1.5;
+        color: var(--text-muted);
+        width: 220px;
+        z-index: 100;
+        pointer-events: none;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      }
+      .field-info-tooltip::before {
+        content: "";
+        position: absolute;
+        left: 50%;
+        top: -5px;
+        transform: translateX(-50%) rotate(45deg);
+        width: 8px;
+        height: 8px;
+        background: var(--surface-2);
+        border-left: 1px solid var(--border);
+        border-top: 1px solid var(--border);
+      }
+      .field-info-wrap:hover .field-info-tooltip {
+        display: block;
+      }
+
+      /* Responsive */
+      @media (max-width: 860px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        .main {
+          padding: 24px;
+          min-height: 50vh;
+        }
+        .panel {
+          border-left: none;
+          border-top: 1px solid var(--border);
+        }
+        #wfcCanvas {
+          max-width: 100%;
+          height: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <main class="main">
+        <div class="canvas-frame">
+          <canvas id="wfcCanvas"></canvas>
+          <div class="canvas-info">
+            <span><span class="indicator done"></span></span>
+            <span><span class="indicator wave"></span></span>
+          </div>
+        </div>
+      </main>
+
+      <aside class="panel">
+        <div class="panel-header">
+          <div class="brand">
+            <div class="brand-icon">
+              <svg viewBox="0 0 24 24">
+                <path
+                  d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"
+                />
+              </svg>
+            </div>
+            Wave Function Collapse
+          </div>
+        </div>
+
+        <div class="panel-body">
+          <div class="block">
+            <div class="block-label">Settings</div>
+
+            <div class="field">
+              <div class="field-top">
+                <span class="field-name">Grid Size</span>
+                <span class="field-val" id="gridSizeValue">20</span>
+              </div>
+              <input type="range" id="gridSize" min="5" max="50" value="20" />
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <span class="field-name">Speed</span>
+                <span class="field-val" id="animSpeedValue">50</span>
+              </div>
+              <input type="range" id="animSpeed" min="1" max="100" value="50" />
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <span class="field-name">Tile Set</span>
+              </div>
+              <div class="select-wrap">
+                <select id="tileSet">
+                  <option value="circuit">Circuit Board</option>
+                  <option value="pipes">Steampunk Pipes</option>
+                  <option value="terrain">Nature Terrain</option>
+                  <option value="dungeon">Dark Dungeon</option>
+                  <option value="maze">Modern Maze</option>
+                  <option value="neon">Cyberpunk Neon</option>
+                  <option value="crystal">Crystal Formations</option>
+                  <option value="organic">Organic Cells</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="block">
+            <div class="block-label">Tile Preview</div>
+            <div class="tile-preview-grid" id="tilePreviewGrid"></div>
+          </div>
+
+          <div class="block">
+            <div class="block-label">Advanced</div>
+
+            <div class="field">
+              <div class="field-top">
+                <span class="field-name">
+                  Backtrack Depth
+                  <span class="field-info-wrap">
+                    <span class="field-info-btn">?</span>
+                    <span class="field-info-tooltip"
+                      >Determines how many steps the algorithm can
+                      backtrack when it hits a dead end. Higher values reduce
+                      failures but increase processing time.</span
+                    >
+                  </span>
+                </span>
+                <span class="field-val" id="maxBacktrackValue">10</span>
+              </div>
+              <input
+                type="range"
+                id="maxBacktrack"
+                min="1"
+                max="50"
+                value="10"
+              />
+            </div>
+
+            <div class="field">
+              <div class="field-top">
+                <span class="field-name">
+                  Entropy Weight
+                  <span class="field-info-wrap">
+                    <span class="field-info-btn">?</span>
+                    <span class="field-info-tooltip"
+                      >Adjusts how much entropy (uncertainty) influences
+                      cell selection. Lower values produce more uniform patterns,
+                      higher values produce more random patterns.</span
+                    >
+                  </span>
+                </span>
+                <span class="field-val" id="entropyWeightValue">50</span>
+              </div>
+              <input
+                type="range"
+                id="entropyWeight"
+                min="0"
+                max="100"
+                value="50"
+              />
+            </div>
+          </div>
+
+          <div class="block">
+            <div class="block-label">Controls</div>
+
+            <div class="btns">
+              <button class="btn-accent" id="startBtn">
+                <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+                Run
+              </button>
+              <button class="btn-default" id="pauseBtn">
+                <svg viewBox="0 0 24 24">
+                  <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                </svg>
+                Pause
+              </button>
+              <button class="btn-default" id="stepBtn">
+                <svg viewBox="0 0 24 24">
+                  <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+                </svg>
+                Step
+              </button>
+              <button class="btn-default" id="resetBtn">
+                <svg viewBox="0 0 24 24">
+                  <path
+                    d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"
+                  />
+                </svg>
+                Reset
+              </button>
+            </div>
+
+            <div class="status-bar">
+              <span class="status-led" id="statusDot"></span>
+              <span id="statusText">Ready</span>
+            </div>
+          </div>
+
+          <div class="block">
+            <div class="block-label">Metrics</div>
+
+            <div class="metrics">
+              <div class="metric">
+                <div class="metric-label">Collapsed</div>
+                <div class="metric-val purple" id="collapsedCount">0</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Total</div>
+                <div class="metric-val" id="totalCells">400</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Backtracks</div>
+                <div class="metric-val yellow" id="backtrackCount">0</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Conflicts</div>
+                <div class="metric-val" id="contradictionCount">0</div>
+              </div>
+              <div class="metric full">
+                <div class="metric-label">Time</div>
+                <div class="metric-val green" id="elapsedTime">0ms</div>
+              </div>
+            </div>
+
+            <div class="progress-wrap">
+              <div class="progress-top">
+                <span>Progress</span>
+                <span id="progressPercent">0%</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-bar" id="progressFill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="log-wrap">
+          <div class="log-title">Activity</div>
+          <div class="log-list" id="logOutput"></div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="tile-rules-modal" id="tileRulesModal">
+      <div class="tile-rules-content">
+        <div class="tile-rules-header">
+          <h3 id="tileRulesTitle">Tile Details</h3>
+          <button class="tile-rules-close" id="closeTileRules">×</button>
+        </div>
+        <div class="tile-rules-body">
+          <div class="tile-detail-preview">
+            <canvas id="tileDetailCanvas" width="80" height="80"></canvas>
+          </div>
+          <div class="tile-edges">
+            <div class="edge-item">
+              <div class="edge-label">↑ Up</div>
+              <div class="edge-code" id="edgeUp">---</div>
+            </div>
+            <div class="edge-item">
+              <div class="edge-label">→ Right</div>
+              <div class="edge-code" id="edgeRight">---</div>
+            </div>
+            <div class="edge-item">
+              <div class="edge-label">↓ Down</div>
+              <div class="edge-code" id="edgeDown">---</div>
+            </div>
+            <div class="edge-item">
+              <div class="edge-label">← Left</div>
+              <div class="edge-code" id="edgeLeft">---</div>
+            </div>
+          </div>
+          <div class="tile-meta">
+            <div class="tile-meta-item">
+              <div class="tile-meta-label">Weight</div>
+              <div class="tile-meta-value" id="tileWeight">1.0</div>
+            </div>
+            <div class="tile-meta-item">
+              <div class="tile-meta-label">Index</div>
+              <div class="tile-meta-value" id="tileIndex">0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="wfc-engine.js"></script>
+    <script src="tile-sets.js"></script>
+    <script src="main.js"></script>
+  </body>
+</html>
